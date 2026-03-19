@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>接触角模拟器 · Wenzel模型（最终无滚动版）</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+        }
+        body {
+            background: linear-gradient(145deg, #f0f4fa 0%, #dae3f0 100%);
+            min-height: 100vh;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start; /* 允许整体滚动，但无内部滚动条 */
+            padding: 5px;
+        }
+        .container {
+            max-width: 1400px;
+            width: 100%;
+            background: rgba(255,255,255,0.8);
+            backdrop-filter: blur(10px);
+            border-radius: 24px;
+            box-shadow: 0 20px 40px -20px #1e3c72, 0 0 0 1px rgba(255,255,255,0.6);
+            padding: 12px 12px 15px;
+            border: 1px solid rgba(255,255,255,0.7);
+        }
+        h1 {
+            font-size: 1.6rem;
+            font-weight: 600;
+            margin: 0 0 2px 0;
+            background: linear-gradient(135deg, #0a2b44, #1f4b8a);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.02em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        h1 small {
+            font-size: 0.8rem;
+            background: #1f4b8a;
+            color: white;
+            padding: 3px 10px;
+            border-radius: 30px;
+            -webkit-text-fill-color: white;
+            font-weight: 400;
+            letter-spacing: 0.3px;
+        }
+        .subhead {
+            color: #1e3c72;
+            font-size: 0.9rem;
+            margin-bottom: 12px;
+            border-left: 4px solid #3b82f6;
+            padding-left: 12px;
+            background: rgba(59,130,246,0.05);
+            border-radius: 0 20px 20px 0;
+        }
+        .main-row {
+            display: flex;
+            flex-direction: row;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .canvas-col {
+            flex: 2.5;
+            min-width: 500px;
+            background: #ffffffdd;
+            border-radius: 20px;
+            padding: 12px;
+            box-shadow: inset 0 2px 8px rgba(0,0,0,0.03), 0 10px 20px -10px #1e3c7233;
+        }
+        .canvas-wrapper {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: #ffffff;
+            border-radius: 18px;
+            border: 2px solid white;
+            box-shadow: 0 0 0 1px #b3c7e3, 0 8px 18px -6px #0b2b5c;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 16px;
+            background: linear-gradient(180deg, #eaf2ff 0%, #ffffff 90%);
+            cursor: pointer;
+        }
+        .stats-panel {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 8px;
+            justify-content: space-between;
+        }
+        .stat-card {
+            background: #f0f6ff;
+            border-radius: 30px;
+            padding: 5px 10px;
+            font-weight: 600;
+            color: #0b2b5c;
+            box-shadow: inset 0 2px 5px #ffffff, 0 3px 8px #a0b8d4;
+            border: 1px solid white;
+            flex: 1 1 auto;
+            text-align: center;
+            font-size: 0.9rem;
+        }
+        .stat-card span {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #075985;
+            background: white;
+            padding: 2px 10px;
+            border-radius: 30px;
+            margin-left: 6px;
+            box-shadow: inset 0 1px 3px #aaa;
+        }
+        .control-col {
+            flex: 1.3;
+            min-width: 280px;
+            background: #ffffffcc;
+            backdrop-filter: blur(8px);
+            border-radius: 20px;
+            padding: 12px 12px;
+            box-shadow: 0 15px 25px -12px #1e3c72, inset 0 1px 3px white;
+            border: 1px solid rgba(255,255,255,0.7);
+            display: flex;
+            flex-direction: column;
+            /* 无内部滚动条 */
+        }
+        .preset-title {
+            font-weight: 700;
+            color: #0f3b6f;
+            margin-bottom: 6px;
+            font-size: 1.0rem;
+        }
+        .preset-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+        .preset-btn {
+            background: #e9f0fa;
+            border: 2px solid transparent;
+            border-radius: 25px;
+            padding: 7px 5px;
+            font-weight: 600;
+            color: #0b2b5c;
+            font-size: 0.85rem;
+            box-shadow: 0 3px 6px #b0c4de;
+            cursor: pointer;
+            transition: 0.1s;
+            border-color: #ffffff80;
+        }
+        .preset-btn:hover {
+            background: #d4e3ff;
+            transform: scale(0.98);
+            box-shadow: 0 2px 4px #a0b8d4;
+        }
+        .preset-btn.selected {
+            background: #1e3c72;
+            color: white;
+            border-color: #ffd966;
+            box-shadow: 0 5px 10px #0b2b5c99;
+        }
+        .slider-group {
+            margin: 8px 0 8px;
+        }
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            font-weight: 600;
+            color: #163a5c;
+            margin-bottom: 3px;
+            font-size: 0.9rem;
+        }
+        input[type=range] {
+            width: 100%;
+            height: 8px;
+            background: linear-gradient(90deg, #00c6a7, #f9d423, #f08c5b, #b13e5c);
+            border-radius: 20px;
+            -webkit-appearance: none;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            background: white;
+            border-radius: 50%;
+            box-shadow: 0 4px 8px #0000004d, 0 0 0 3px #1e4c8a;
+            cursor: grab;
+            border: 2px solid #f5c542;
+        }
+        .value-badge {
+            background: #1e3c72;
+            color: white;
+            border-radius: 20px;
+            padding: 4px 10px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            display: inline-block;
+            margin: 5px 0 8px;
+        }
+        .ai-section {
+            background: #0b1f33;
+            border-radius: 18px;
+            padding: 10px;
+            margin: 8px 0 8px;
+            color: #e1e9f5;
+            box-shadow: inset 0 0 0 1px #3b6e9f, 0 8px 15px #00000033;
+        }
+        .ai-section h3 {
+            color: #ffde9e;
+            margin: 0 0 5px 0;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 1.1rem;
+        }
+        .ai-message-box {
+            background: #112b42;
+            padding: 10px;
+            border-radius: 14px;
+            border-left: 5px solid #3b82f6;
+            font-size: 0.85rem;
+            line-height: 1.4;
+            min-height: 100px;
+            white-space: pre-wrap;
+        }
+        /* 颜色区分 */
+        .ai-status {
+            color: #7bc5ff;  /* 浅蓝色 */
+            font-weight: 500;
+        }
+        .ai-frontier {
+            color: #ffd966;  /* 金色 */
+        }
+        .ai-outlook {
+            color: #a3d9a5;  /* 浅绿色 */
+        }
+        .btn {
+            background: white;
+            border: none;
+            border-radius: 30px;
+            padding: 8px 12px;
+            font-weight: 700;
+            color: #0b2b5c;
+            width: 100%;
+            font-size: 1.0rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 5px 12px #1e3c72;
+            cursor: pointer;
+            transition: 0.1s;
+            border: 1px solid white;
+            margin-top: 8px;
+        }
+        .btn:hover {
+            background: #eff5ff;
+            box-shadow: 0 8px 18px #0b2b5c;
+        }
+        .btn.secondary {
+            background: #e3efff;
+            box-shadow: 0 3px 8px #5b7aa3;
+            margin-top: 0;
+        }
+        .footer {
+            text-align: center;
+            color: #3a5775;
+            margin-top: 12px;
+            font-size: 0.75rem;
+        }
+        hr {
+            border: 1px solid #b0c8e5;
+            margin: 8px 0;
+        }
+        .note {
+            font-size: 0.75rem;
+            color: #3b6e9f;
+            margin-top: 4px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>
+            ⚗️ 接触角模拟器 · Wenzel模型
+            <small>无滚动优化版</small>
+        </h1>
+        <div class="subhead">
+            📐 小角度扁平（亲水），大角度高耸（疏水）· 红色圆弧从向右逆时针转到切线
+        </div>
+
+        <div class="main-row">
+            <!-- 左侧画布区 -->
+            <div class="canvas-col">
+                <div class="canvas-wrapper">
+                    <canvas id="dropletCanvas" width="900" height="506"></canvas>
+                </div>
+                <div class="stats-panel">
+                    <div class="stat-card">🧪 本征角 <span id="intrinsicAngleDisplay">112°</span></div>
+                    <div class="stat-card">🔬 表观角 <span id="apparentAngleDisplay">112°</span></div>
+                    <div class="stat-card">🏷️ 润湿类型 <span id="wettingTypeDisplay">疏水</span></div>
+                </div>
+            </div>
+
+            <!-- 右侧控制区（无内部滚动） -->
+            <div class="control-col">
+                <div class="preset-title">⚡ 快速预设</div>
+                <div class="preset-grid" id="presetButtons">
+                    <button class="preset-btn" data-theta="60" data-r="1.0">🔩 金属 (60°,1.0)</button>
+                    <button class="preset-btn" data-theta="95" data-r="1.0">🧴 塑料 (95°,1.0)</button>
+                    <button class="preset-btn" data-theta="25" data-r="1.0">🔮 玻璃 (25°,1.0)</button>
+                    <button class="preset-btn" data-theta="150" data-r="1.8">🪷 超疏水 (150°,1.8)</button>
+                </div>
+
+                <hr>
+
+                <div class="slider-group">
+                    <div class="slider-label">
+                        <span>🧪 本征接触角 θ</span>
+                        <span id="thetaSliderVal">112°</span>
+                    </div>
+                    <input type="range" id="thetaSlider" min="5" max="175" value="112" step="0.5">
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-label">
+                        <span>⛰️ 粗糙度 r</span>
+                        <span id="roughSliderVal">1.0</span>
+                    </div>
+                    <input type="range" id="roughSlider" min="1.0" max="3.0" value="1.0" step="0.05">
+                </div>
+
+                <div class="value-badge" id="wenzelInfo">cosθ* = 1.0 × cos(112°) = -0.37</div>
+
+                <!-- AI 前沿探索区（思政融合） -->
+                <div class="ai-section">
+                    <h3>🔬 AI前沿·思政融通</h3>
+                    <div class="ai-message-box" id="aiMessage">
+                        <!-- 动态HTML -->
+                    </div>
+                    <button class="btn" id="exploreFrontierBtn">
+                        ✨ 探索AI前沿
+                    </button>
+                </div>
+
+                <button class="btn secondary" id="randomBtn">
+                    🎲 随机探索
+                </button>
+                <div class="note">⚡ 点击画布微调本征角</div>
+            </div>
+        </div>
+
+        <div class="footer">
+            ⚙️ 接触角θ：固体表面（向右）逆时针转到液滴切线（向左上）的角度 · 液滴形状基于表观角正确绘制
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // --- 获取DOM元素 ---
+            const canvas = document.getElementById('dropletCanvas');
+            const ctx = canvas.getContext('2d');
+            const thetaSlider = document.getElementById('thetaSlider');
+            const roughSlider = document.getElementById('roughSlider');
+            const thetaSliderVal = document.getElementById('thetaSliderVal');
+            const roughSliderVal = document.getElementById('roughSliderVal');
+            const intrinsicAngleDisplay = document.getElementById('intrinsicAngleDisplay');
+            const apparentAngleDisplay = document.getElementById('apparentAngleDisplay');
+            const wettingTypeDisplay = document.getElementById('wettingTypeDisplay');
+            const wenzelInfo = document.getElementById('wenzelInfo');
+            const aiMessageDiv = document.getElementById('aiMessage');
+            const exploreBtn = document.getElementById('exploreFrontierBtn');
+            const randomBtn = document.getElementById('randomBtn');
+            const presetBtns = document.querySelectorAll('.preset-btn');
+
+            // --- 固定参数 ---
+            const L = 110;               // 接触线半宽（像素）
+            const baseY = 230;            // 基线Y坐标 (canvas 高度506)
+            const canvasWidth = 900, canvasHeight = 506;
+
+            // --- 当前参数 ---
+            let intrinsicTheta = 112;      // 本征接触角（度）
+            let roughness = 1.0;           // 粗糙度因子
+
+            // --- 计算表观接触角 (Wenzel) ---
+            function computeApparentTheta(thetaDeg, r) {
+                const rad = thetaDeg * Math.PI / 180;
+                const cosTheta = Math.cos(rad);
+                let cosApp = r * cosTheta;
+                if (cosApp > 1) cosApp = 1;
+                if (cosApp < -1) cosApp = -1;
+                const apparentRad = Math.acos(cosApp);
+                return apparentRad * 180 / Math.PI;
+            }
+
+            // --- 更新滑块显示 ---
+            function updateSliderDisplay() {
+                thetaSliderVal.innerText = intrinsicTheta.toFixed(1) + '°';
+                roughSliderVal.innerText = roughness.toFixed(2);
+                thetaSlider.value = intrinsicTheta;
+                roughSlider.value = roughness;
+            }
+
+            // --- 根据表观角获取润湿类型 ---
+            function getWettingType(angle) {
+                if (angle < 10) return '超亲水';
+                if (angle < 30) return '强亲水';
+                if (angle < 60) return '亲水';
+                if (angle < 90) return '弱亲水';
+                if (angle < 120) return '疏水';
+                if (angle < 150) return '强疏水';
+                return '超疏水';
+            }
+
+            // --- 绘制液滴 (基于表观接触角) ---
+            function drawDroplet() {
+                ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+                // 绘制基底
+                ctx.fillStyle = '#a0b8d4';
+                ctx.fillRect(0, baseY, canvasWidth, 6);
+                ctx.fillStyle = '#5f7aa6';
+                ctx.fillRect(0, baseY+4, canvasWidth, 18);
+
+                // 画参考基线 (浅灰色虚线)
+                ctx.beginPath();
+                ctx.strokeStyle = '#8099c0';
+                ctx.setLineDash([6, 6]);
+                ctx.lineWidth = 2;
+                ctx.moveTo(0, baseY);
+                ctx.lineTo(canvasWidth, baseY);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // 计算表观接触角
+                const apparentTheta = computeApparentTheta(intrinsicTheta, roughness);
+                let drawTheta = Math.min(175, Math.max(5, apparentTheta));
+                const rad = drawTheta * Math.PI / 180;
+                const sinTheta = Math.sin(rad);
+                const cosTheta = Math.cos(rad);
+
+                // 计算半径和圆心位置
+                let R = L / sinTheta;
+                let d = R * cosTheta;
+                const centerX = canvasWidth / 2;
+                const centerY = baseY + d;
+
+                // 绘制液滴圆弧
+                ctx.beginPath();
+                const startAngle = Math.atan2(baseY - centerY, centerX - L - centerX);
+                const endAngle = Math.atan2(baseY - centerY, centerX + L - centerX);
+                ctx.arc(centerX, centerY, R, startAngle, endAngle, false);
+
+                ctx.fillStyle = 'rgba(0, 153, 255, 0.7)';
+                ctx.shadowColor = '#1e4c8a';
+                ctx.shadowBlur = 15;
+                ctx.shadowOffsetY = 4;
+                ctx.fill();
+                ctx.shadowColor = 'transparent';
+                ctx.strokeStyle = '#003b6f';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // 绘制虚线表示角的两边
+                const leftX = centerX - L;
+                const leftY = baseY;
+                const dashLen = 60;
+
+                ctx.setLineDash([6, 6]);
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = '#d43f1a';
+
+                // 水平虚线（向右）
+                ctx.beginPath();
+                ctx.moveTo(leftX, leftY);
+                ctx.lineTo(leftX + dashLen, leftY);
+                ctx.stroke();
+
+                // 切线虚线（指向左上方）
+                const dirX = cosTheta * dashLen;
+                const dirY = -sinTheta * dashLen;
+                ctx.beginPath();
+                ctx.moveTo(leftX, leftY);
+                ctx.lineTo(leftX + dirX, leftY + dirY);
+                ctx.stroke();
+
+                ctx.setLineDash([]);
+
+                // 红色圆弧（逆时针从向右到切线）
+                ctx.beginPath();
+                ctx.strokeStyle = '#d43f1a';
+                ctx.lineWidth = 2;
+                ctx.arc(leftX, leftY, 40, 0, -rad, true);
+                ctx.stroke();
+
+                ctx.font = 'bold 20px "Segoe UI", "Microsoft YaHei"';
+                ctx.fillStyle = '#d43f1a';
+                ctx.fillText('θ', leftX + 25, leftY - 30);
+
+                ctx.font = 'bold 22px "Segoe UI", "Microsoft YaHei"';
+                ctx.fillStyle = '#075985';
+                ctx.fillText(apparentTheta.toFixed(1) + '°', centerX + 50, baseY - 80);
+            }
+
+            // --- 刷新整个界面 ---
+            function refreshUI() {
+                updateSliderDisplay();
+                const apparent = computeApparentTheta(intrinsicTheta, roughness);
+                intrinsicAngleDisplay.innerText = intrinsicTheta.toFixed(1) + '°';
+                apparentAngleDisplay.innerText = apparent.toFixed(1) + '°';
+                wettingTypeDisplay.innerText = getWettingType(apparent);
+
+                const rad = intrinsicTheta * Math.PI / 180;
+                const cosVal = Math.cos(rad);
+                const cosApp = roughness * cosVal;
+                wenzelInfo.innerText = `cosθ* = ${roughness.toFixed(2)} × cos(${intrinsicTheta.toFixed(1)}°) = ${cosApp.toFixed(3)}`;
+
+                drawDroplet();
+
+                presetBtns.forEach(btn => {
+                    let presetTheta = parseFloat(btn.dataset.theta);
+                    let presetR = parseFloat(btn.dataset.r);
+                    if (Math.abs(presetTheta - intrinsicTheta) < 0.5 && Math.abs(presetR - roughness) < 0.05) {
+                        btn.classList.add('selected');
+                    } else {
+                        btn.classList.remove('selected');
+                    }
+                });
+            }
+
+            // --- AI 前沿探索生成 (HTML格式，带颜色span) ---
+            function generateFrontierHTML() {
+                const apparent = computeApparentTheta(intrinsicTheta, roughness);
+                const type = getWettingType(apparent);
+                let baseInfo = `当前本征角 ${intrinsicTheta.toFixed(1)}°，粗糙度 ${roughness.toFixed(2)}，表观角 ${apparent.toFixed(1)}°（${type}）。`;
+
+                let techText = '';
+                if (apparent >= 140) {
+                    techText = '🎯 超疏水领域：我国浙江大学江雷院士团队早在20世纪末便提出了奠定学科基础的“二元协同纳米界面理论”。该理论为理解与设计超浸润界面提供了核心框架。近期该团队在《ACS Nano》发表综述，系统总结了从"仿生超浸润"向"仿生超低能耗过程"拓展的前沿进展，持续引领全球研究方向。';
+                } else if (apparent >= 100) {
+                    techText = '🔬 疏水材料新进展：中科院化学所等机构持续深耕超疏水涂层技术，重点解决涂层在户外复杂环境下的耐久性问题，以拓展其在自清洁、防冰、防腐等领域的应用。';
+                } else if (apparent >= 60) {
+                    techText = '💧 弱亲水/疏水区间：国内高校团队积极利用机器学习算法辅助材料设计，加速环保型无氟防水材料的筛选，致力于替代造成持久环境污染的全氟化合物（PFCs），符合当前绿色化学的研究热点。';
+                } else if (apparent >= 30) {
+                    techText = '🌊 亲水材料前沿：受自然界生物启发的仿生集水技术是持续的研究热点。浙江大学江雷院士团队早在2012年就在《Nature Communications》上报道了受仙人掌多级结构启发的仿生高效集水材料。国内中国科学技术大学、东华大学等多所高校及科研团队也在此领域积极探索，通过构建亲水/疏水图案化协同表面等策略，旨在提升大气集水效率。';
+                } else {
+                    techText = '💦 超亲水领域：我国科学家在二氧化钛（TiO₂）光催化超亲水自清洁玻璃方面已实现产业化应用，并服务于建筑节能等领域。当前的研究前沿已从基础原理突破转向可见光响应效率提升与长效稳定性优化，以期进一步拓展其应用范围并助力绿色建筑发展。';
+                }
+
+                const outlook = '🔭 思考与展望：针对超疏水涂层常用全氟化合物（PFCs）带来的环境问题，发展高性能的绿色可持续替代材料已成为无可争议的关键趋势。江雷院士坚持“向自然学习、向生命学习”的研究道路，其“道法自然”的理念强调通过学习自然建立超浸润界面材料体系，并追求“有所发现、有所发明、有所创造”的仿生最高境界，这一思想深刻影响了领域的发展。未来，从“仿生超浸润”向“仿生超低能耗过程”的拓展，将是该方向值得重点关注的前沿。';
+
+                return `<span class="ai-status">${baseInfo}</span><br><br><span class="ai-frontier">${techText}</span><br><br><span class="ai-outlook">${outlook}</span>`;
+            }
+
+            function updateAIMessage() {
+                aiMessageDiv.innerHTML = generateFrontierHTML();
+            }
+
+            // --- 事件绑定 ---
+            thetaSlider.addEventListener('input', (e) => {
+                intrinsicTheta = parseFloat(e.target.value);
+                refreshUI();
+            });
+
+            roughSlider.addEventListener('input', (e) => {
+                roughness = parseFloat(e.target.value);
+                refreshUI();
+            });
+
+            presetBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    let theta = parseFloat(btn.dataset.theta);
+                    let r = parseFloat(btn.dataset.r);
+                    if (!isNaN(theta)) intrinsicTheta = theta;
+                    if (!isNaN(r)) roughness = r;
+                    refreshUI();
+                });
+            });
+
+            randomBtn.addEventListener('click', () => {
+                intrinsicTheta = 5 + Math.random() * 170;
+                roughness = 1.0 + Math.random() * 2.0;
+                refreshUI();
+            });
+
+            exploreBtn.addEventListener('click', () => {
+                updateAIMessage();
+            });
+
+            canvas.addEventListener('click', () => {
+                intrinsicTheta = Math.min(175, Math.max(5, intrinsicTheta + (Math.random()*10 - 5)));
+                refreshUI();
+            });
+
+            // 初始化
+            refreshUI();
+            updateAIMessage();
+        })();
+    </script>
+</body>
+</html>
